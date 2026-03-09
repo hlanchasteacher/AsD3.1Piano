@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arduino Electronic Piano — 4th ESO Technology</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --surface: #13161e;
+      --surface2: #1a1e2a;
+      --accent: #f0c040;
+      --accent2: #4fc3a1;
+      --accent3: #e05a5a;
+      --text: #e8e8f0;
+      --text-muted: #8890a8;
+      --border: rgba(240,192,64,0.15);
+      --glow: rgba(240,192,64,0.08);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); font-family: 'Lora', Georgia, serif; line-height: 1.7; overflow-x: hidden; }
+
+    header { position: relative; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 4rem 2rem; overflow: hidden; }
+    header::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(240,192,64,0.12) 0%, transparent 70%), radial-gradient(ellipse 60% 40% at 80% 80%, rgba(79,195,161,0.08) 0%, transparent 60%); pointer-events: none; }
+
+    .piano-keys { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; opacity: 0.15; }
+    .key { width: 32px; height: 120px; background: var(--text); border-radius: 0 0 6px 6px; border: 1px solid rgba(255,255,255,0.3); }
+    .key.black { width: 20px; height: 72px; background: #111; margin: 0 -10px; z-index: 2; border-radius: 0 0 4px 4px; }
+
+    .badge { display: inline-block; background: var(--accent); color: #0d0f14; font-family: 'DM Mono', monospace; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; padding: 0.35em 1em; border-radius: 100px; margin-bottom: 2rem; animation: fadeDown 0.6s ease both; }
+    h1 { font-family: 'Syne', sans-serif; font-size: clamp(2.8rem, 8vw, 6rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; animation: fadeUp 0.7s 0.1s ease both; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .subtitle { margin-top: 1.5rem; font-size: clamp(1rem, 2.5vw, 1.2rem); color: var(--text-muted); max-width: 560px; animation: fadeUp 0.7s 0.2s ease both; }
+    .scroll-hint { position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%); font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); animation: fadeUp 0.7s 0.5s ease both, bob 2s 1s infinite ease-in-out; }
+
+    nav { position: sticky; top: 0; z-index: 100; background: rgba(13,15,20,0.85); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); padding: 0 2rem; }
+    nav ul { display: flex; list-style: none; max-width: 1100px; margin: 0 auto; overflow-x: auto; }
+    nav a { display: block; padding: 1rem 1.1rem; font-family: 'DM Mono', monospace; font-size: 0.76rem; letter-spacing: 0.05em; color: var(--text-muted); text-decoration: none; white-space: nowrap; transition: color 0.2s; }
+    nav a:hover { color: var(--accent); }
+
+    main { max-width: 900px; margin: 0 auto; padding: 0 2rem 6rem; }
+    section { padding: 5rem 0 2rem; }
+
+    .section-label { font-family: 'DM Mono', monospace; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.8rem; }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    h2 { font-family: 'Syne', sans-serif; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.2; margin-bottom: 1.5rem; }
+    h3 { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 600; margin: 2rem 0 0.8rem; color: var(--accent2); }
+    p { margin-bottom: 1.2rem; color: var(--text-muted); }
+    p strong { color: var(--text); }
+    code { font-family: 'DM Mono', monospace; font-size: 0.85em; background: var(--surface2); padding: 0.1em 0.4em; border-radius: 4px; color: var(--accent2); }
+
+    .objective-card { background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; padding: 2rem 2.5rem; margin: 2rem 0; }
+    .objective-card p { margin: 0; color: var(--text); font-size: 1.05rem; }
+
+    .components-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; margin: 2rem 0; }
+    .component-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem 1.5rem; transition: border-color 0.2s, transform 0.2s; }
+    .component-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+    .comp-qty { font-family: 'DM Mono', monospace; font-size: 1.4rem; font-weight: 500; color: var(--accent); line-height: 1; margin-bottom: 0.4rem; }
+    .comp-name { font-size: 0.9rem; color: var(--text); font-weight: 500; }
+    .comp-desc { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem; }
+
+    .concept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin: 2rem 0; }
+    .concept-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; transition: border-color 0.2s; }
+    .concept-card:hover { border-color: var(--accent2); }
+    .concept-icon { font-size: 1.8rem; margin-bottom: 0.8rem; }
+    .concept-card h4 { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+    .concept-card p { font-size: 0.85rem; margin: 0; }
+
+    .steps { display: flex; flex-direction: column; gap: 3rem; margin: 2rem 0; }
+    .step { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: start; }
+    .step-num { width: 48px; height: 48px; background: var(--accent); color: #0d0f14; font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 800; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 4px; }
+    .step-body h3 { margin-top: 0; color: var(--text); }
+    .step-img { width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 1rem; display: block; }
+
+    .pin-table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9rem; }
+    .pin-table th { background: var(--surface2); font-family: 'DM Mono', monospace; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding: 0.8rem 1rem; text-align: left; border-bottom: 2px solid var(--border); }
+    .pin-table td { padding: 0.7rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.05); color: var(--text); }
+    .pin-table tr:hover td { background: var(--glow); }
+    .note-tag { display: inline-block; background: rgba(240,192,64,0.12); color: var(--accent); font-family: 'DM Mono', monospace; font-size: 0.8rem; font-weight: 500; padding: 0.15em 0.6em; border-radius: 4px; border: 1px solid rgba(240,192,64,0.25); }
+
+    .code-container { position: relative; margin: 2rem 0; }
+    .code-header { display: flex; align-items: center; justify-content: space-between; background: #1e2233; border: 1px solid var(--border); border-bottom: none; border-radius: 10px 10px 0 0; padding: 0.7rem 1.2rem; }
+    .code-dots { display: flex; gap: 6px; }
+    .code-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .code-dot:nth-child(1) { background: #ff5f56; }
+    .code-dot:nth-child(2) { background: #ffbd2e; }
+    .code-dot:nth-child(3) { background: #27c93f; }
+    .code-lang { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.1em; }
+    .copy-btn { background: none; border: 1px solid var(--border); color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 0.72rem; padding: 0.3em 0.8em; border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    pre { background: #1a1d2e; border: 1px solid var(--border); border-radius: 0 0 10px 10px; padding: 1.8rem; overflow-x: auto; font-family: 'DM Mono', monospace; font-size: 0.82rem; line-height: 1.6; color: #cdd6f4; }
+    .kw { color: #cba6f7; } .fn { color: #89b4fa; } .num { color: #fab387; } .cm { color: #585b70; font-style: italic; } .var-name { color: #f38ba8; }
+
+    /* ── CODE BLOCK CARDS ── */
+    .code-block-card { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin: 2.5rem 0; }
+    .code-block-header { display: flex; align-items: center; gap: 1rem; background: var(--surface2); border-bottom: 1px solid var(--border); padding: 1rem 1.4rem; }
+    .cb-num { background: var(--accent); color: #0d0f14; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.3em 0.8em; border-radius: 6px; white-space: nowrap; }
+    .cb-title { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 1rem; color: var(--text); }
+    .cb-explanation { background: var(--surface); padding: 1.4rem 1.8rem; border-bottom: 1px solid var(--border); }
+    .cb-explanation p { margin-bottom: 0.8rem; font-size: 0.9rem; }
+    .cb-explanation p:last-child { margin-bottom: 0; }
+    .cb-explanation ul { padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.4rem; color: var(--text-muted); font-size: 0.86rem; }
+    .cb-explanation li { line-height: 1.55; }
+    .cb-explanation code { font-size: 0.82em; }
+    .cb-check { display: flex; gap: 0.8rem; align-items: flex-start; background: rgba(79,195,161,0.06); border-top: 1px solid rgba(79,195,161,0.2); padding: 1rem 1.4rem; font-size: 0.84rem; color: var(--text-muted); }
+    .cb-check strong { color: var(--accent2); }
+    .check-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+    .no-copy-badge { font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 0.05em; color: #e05a5a; background: rgba(224,90,90,0.1); border: 1px solid rgba(224,90,90,0.3); padding: 0.25em 0.7em; border-radius: 4px; }
+    .noselect pre, .noselect pre * { user-select: none; -webkit-user-select: none; pointer-events: none; }
+    .noselect { pointer-events: auto; }
+
+    .alert { display: flex; gap: 1rem; background: rgba(224,90,90,0.08); border: 1px solid rgba(224,90,90,0.3); border-radius: 10px; padding: 1.2rem 1.5rem; margin: 1.5rem 0; }
+    .alert-icon { font-size: 1.3rem; flex-shrink: 0; }
+    .alert p { margin: 0; color: var(--text); font-size: 0.9rem; }
+    .tip { background: rgba(79,195,161,0.08); border-color: rgba(79,195,161,0.3); }
+
+    .freq-cards { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.5rem 0; }
+    .freq-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 1rem; text-align: center; min-width: 80px; transition: background 0.2s; cursor: default; }
+    .freq-card:hover { background: rgba(240,192,64,0.1); }
+    .freq-note { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.2rem; color: var(--accent); }
+    .freq-hz { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--text-muted); }
+
+    /* ── RUBRIC ── */
+    .rubric-intro { background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%); border: 1px solid var(--border); border-left: 4px solid var(--accent2); border-radius: 12px; padding: 1.5rem 2rem; margin-bottom: 2rem; }
+    .rubric-intro p { margin: 0; color: var(--text); }
+
+    .score-bands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; margin: 2rem 0; }
+    .score-band { border-radius: 10px; padding: 1rem 1.2rem; text-align: center; border: 1px solid; }
+    .score-band.excellent { background: rgba(79,195,161,0.08); border-color: rgba(79,195,161,0.3); }
+    .score-band.good      { background: rgba(137,180,250,0.08); border-color: rgba(137,180,250,0.3); }
+    .score-band.pass      { background: rgba(240,192,64,0.08);  border-color: rgba(240,192,64,0.3); }
+    .score-band.fail      { background: rgba(224,90,90,0.08);   border-color: rgba(224,90,90,0.3); }
+    .score-band .range { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800; line-height: 1; margin-bottom: 0.3rem; }
+    .score-band.excellent .range { color: #4fc3a1; }
+    .score-band.good .range      { color: #89b4fa; }
+    .score-band.pass .range      { color: #f0c040; }
+    .score-band.fail .range      { color: #e05a5a; }
+    .score-band .label { font-family: 'DM Mono', monospace; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+
+    .rubric-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    .rubric-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 700px; }
+    .rubric-table thead tr { background: var(--surface2); }
+    .rubric-table th { font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding: 0.9rem 0.9rem; text-align: left; border-bottom: 2px solid var(--border); }
+    .rubric-table th.w-crit { width: 20%; }
+    .rubric-table th.w-wt   { width: 8%; text-align: center; }
+    .rubric-table th.w-lvl  { width: 18%; }
+    .rubric-table td { padding: 0.9rem 0.9rem; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: top; line-height: 1.45; color: var(--text-muted); font-size: 0.82rem; }
+    .rubric-table tr:hover td { background: var(--glow); }
+    .crit-name { font-family: 'Syne', sans-serif; font-weight: 600; color: var(--text); font-size: 0.88rem; }
+    .wt-cell { text-align: center; font-family: 'DM Mono', monospace; color: var(--accent); font-weight: 500; }
+    .lv { font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem; }
+    .lv4 { color: #4fc3a1; } .lv3 { color: #89b4fa; } .lv2 { color: #f0c040; } .lv1 { color: #e05a5a; }
+
+    .scoring-grid { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem 2rem; margin-top: 1rem; overflow-x: auto; }
+    .scoring-grid table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 0.82rem; }
+    .scoring-grid th { text-align: left; padding: 0.5rem 1rem; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+    .scoring-grid th:not(:first-child) { text-align: center; }
+    .scoring-grid td { padding: 0.45rem 1rem; color: var(--text); }
+    .scoring-grid td:not(:first-child) { text-align: center; }
+    .scoring-grid tr.total-row td { border-top: 2px solid var(--border); font-weight: 600; color: var(--accent); padding-top: 0.7rem; }
+    .scoring-grid tr.bonus-row td { color: var(--accent2); }
+
+    footer { border-top: 1px solid var(--border); padding: 3rem 2rem; text-align: center; color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 0.78rem; }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    @keyframes fadeUp   { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeDown { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bob { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(6px); } }
+
+    @media (max-width: 640px) {
+      .step { grid-template-columns: 1fr; }
+      .step-num { width: 36px; height: 36px; font-size: 1rem; }
+      .score-bands { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">4th ESO · Technology · Arduino Project</div>
+  <h1>Electronic<br/><em>Piano</em><br/>with Arduino</h1>
+  <p class="subtitle">Build your own musical instrument using push buttons, a buzzer and C++ programming. You'll learn electronics, coding and how sound actually works.</p>
+  <div class="scroll-hint">↓ Start here</div>
+  <div class="piano-keys" aria-hidden="true">
+    <div class="key"></div><div class="key black"></div>
+    <div class="key"></div><div class="key black"></div>
+    <div class="key"></div>
+    <div class="key"></div><div class="key black"></div>
+    <div class="key"></div><div class="key black"></div>
+    <div class="key"></div><div class="key black"></div>
+    <div class="key"></div>
+    <div class="key"></div><div class="key black"></div>
+    <div class="key"></div>
+  </div>
+</header>
+
+<nav>
+  <ul>
+    <li><a href="#objectives">Objectives</a></li>
+    <li><a href="#concepts">Concepts</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#wiring">Wiring</a></li>
+    <li><a href="#code">Code</a></li>
+    <li><a href="#notes">Musical Notes</a></li>
+    <li><a href="#extension">Extension</a></li>
+    <li><a href="#rubric">Rubric</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <!-- OBJECTIVES -->
+  <section id="objectives">
+    <div class="section-label">Step 0</div>
+    <h2>What are we building?</h2>
+    <div class="objective-card">
+      <p>An <strong>8-note electronic piano (C–C')</strong> using an Arduino UNO, 9 push buttons and a piezoelectric buzzer. A special 9th button will automatically play a full melody.</p>
+    </div>
+    <p>By the end of this project you will be able to:</p>
+    <div class="concept-grid" style="margin-top:1rem;">
+      <div class="concept-card">
+        <div class="concept-icon">🔌</div>
+        <h4>Wire a circuit</h4>
+        <p>Use a breadboard, jumper wires and digital pins with Arduino's internal Pull-Up resistors.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">🎵</div>
+        <h4>Generate sound</h4>
+        <p>Control a buzzer using the <code>tone()</code> function by specifying frequencies in Hz.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">💻</div>
+        <h4>Program in C++</h4>
+        <p>Write <code>while</code> loops, conditionals and custom functions in the Arduino IDE.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONCEPTS -->
+  <section id="concepts">
+    <div class="section-label">Step 1</div>
+    <h2>Key concepts to know first</h2>
+
+    <h3>What is a Push Button?</h3>
+    <p>A push button is a momentary switch that <strong>closes the circuit while pressed</strong> and opens it when released. It has 4 legs; legs on the same row are always connected, and the bridge only closes when you press the button.</p>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-icon">⬆️</div>
+        <h4>Pull-Up Configuration</h4>
+        <p>The pin reads <strong>HIGH (1)</strong> at rest and <strong>LOW (0)</strong> when pressed. Arduino has built-in Pull-Up resistors activated with <code>INPUT_PULLUP</code>.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">⬇️</div>
+        <h4>Pull-Down Configuration</h4>
+        <p>The pin reads <strong>LOW (0)</strong> at rest and <strong>HIGH (1)</strong> when pressed. Requires an external ~10 kΩ resistor connected to GND.</p>
+      </div>
+    </div>
+
+    <div class="alert tip">
+      <div class="alert-icon">💡</div>
+      <p>This project uses <strong>INPUT_PULLUP</strong> (Arduino's internal resistors) to keep the circuit simple. That's why the buttons connect from pin directly to GND — no external resistors needed!</p>
+    </div>
+
+    <h3>How does a piezoelectric buzzer work?</h3>
+    <p>A passive buzzer vibrates at the frequency of the electrical signal it receives. Arduino controls it with <code>tone(pin, frequency, duration)</code>. The frequency determines the musical note — the higher the frequency, the higher the pitch.</p>
+  </section>
+
+  <!-- COMPONENTS -->
+  <section id="components">
+    <div class="section-label">Step 2</div>
+    <h2>Components needed</h2>
+    <div class="components-grid">
+      <div class="component-card"><div class="comp-qty">×1</div><div class="comp-name">Arduino UNO</div><div class="comp-desc">Main microcontroller board</div></div>
+      <div class="component-card"><div class="comp-qty">×1</div><div class="comp-name">Breadboard</div><div class="comp-desc">Solderless prototyping board</div></div>
+      <div class="component-card"><div class="comp-qty">×9</div><div class="comp-name">Push Buttons</div><div class="comp-desc">12×12 mm tactile switches</div></div>
+      <div class="component-card"><div class="comp-qty">×1</div><div class="comp-name">Passive Buzzer</div><div class="comp-desc">5V piezoelectric speaker</div></div>
+      <div class="component-card"><div class="comp-qty">×19</div><div class="comp-name">M-M Jumpers</div><div class="comp-desc">Male-to-male jumper wires</div></div>
+      <div class="component-card"><div class="comp-qty">×1</div><div class="comp-name">USB Cable</div><div class="comp-desc">For programming and power</div></div>
+    </div>
+    <div class="alert">
+      <div class="alert-icon">⚠️</div>
+      <p><strong>Make sure you use a passive buzzer,</strong> not an active one. An active buzzer only generates a fixed beep, while a passive buzzer responds to different frequencies and can play melodies.</p>
+    </div>
+  </section>
+
+  <!-- WIRING -->
+  <section id="wiring">
+    <div class="section-label">Step 3</div>
+    <h2>Wiring diagram</h2>
+    <p>The full schematic shows 9 push buttons connected to digital pins 2–10 and the buzzer on pin 11. Below is the overall diagram followed by step-by-step photos of the real build:</p>
+
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:1.5rem 0;">
+      <div style="padding:0.6rem 1rem;border-bottom:1px solid var(--border);font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--text-muted);">FULL CIRCUIT DIAGRAM</div>
+      <img src="https://proyectosinteresantes.com/wp-content/uploads/2020/11/Diagrama-Piano-Electrico-1024x463.png" alt="Complete electronic piano circuit diagram with Arduino" style="width:100%;display:block;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+      <div style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:2rem;color:var(--text-muted);font-family:'DM Mono',monospace;font-size:0.82rem;gap:0.5rem;"><span style="font-size:2rem;">🔌</span><span>Circuit diagram image — see original source</span></div>
+    </div>
+
+    <h3>Pin connection table</h3>
+    <table class="pin-table">
+      <thead><tr><th>Component</th><th>Arduino Pin</th><th>Musical Note</th><th>Frequency</th></tr></thead>
+      <tbody>
+        <tr><td>Button 1</td><td>Pin 2</td><td><span class="note-tag">C</span></td><td>262 Hz</td></tr>
+        <tr><td>Button 2</td><td>Pin 3</td><td><span class="note-tag">D</span></td><td>294 Hz</td></tr>
+        <tr><td>Button 3</td><td>Pin 4</td><td><span class="note-tag">E</span></td><td>330 Hz</td></tr>
+        <tr><td>Button 4</td><td>Pin 5</td><td><span class="note-tag">F</span></td><td>349 Hz</td></tr>
+        <tr><td>Button 5</td><td>Pin 6</td><td><span class="note-tag">G</span></td><td>392 Hz</td></tr>
+        <tr><td>Button 6</td><td>Pin 7</td><td><span class="note-tag">A</span></td><td>440 Hz</td></tr>
+        <tr><td>Button 7</td><td>Pin 8</td><td><span class="note-tag">B</span></td><td>494 Hz</td></tr>
+        <tr><td>Button 8</td><td>Pin 9</td><td><span class="note-tag">C'</span></td><td>523 Hz</td></tr>
+        <tr><td>Melody button</td><td>Pin 10</td><td colspan="2">Plays automatic melody</td></tr>
+        <tr><td>Buzzer (red wire)</td><td>Pin 11</td><td colspan="2">PWM audio signal output</td></tr>
+        <tr><td>Buzzer (black wire)</td><td>GND</td><td colspan="2">Ground / negative rail</td></tr>
+        <tr><td>Button leg 2 (all buttons)</td><td>GND</td><td colspan="2">Breadboard negative rail</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Step-by-step photo guide</h3>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Place the buttons on the breadboard</h3>
+          <p>Insert each push button straddling the central gap of the breadboard. Make sure all 4 legs are firmly seated, two on each side of the gap.</p>
+          <img class="step-img" src="https://proyectosinteresantes.com/wp-content/uploads/2020/11/20190816_173321-1024x485.jpg" alt="Push button placed on the breadboard" onerror="this.style.opacity='0.3';" />
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>Connect a jumper wire to an Arduino pin</h3>
+          <p>From one leg of the button, run a jumper wire to one of Arduino's digital pins (2 through 10, one pin per button).</p>
+          <img class="step-img" src="https://proyectosinteresantes.com/wp-content/uploads/2020/11/20190816_173620-1024x485.jpg" alt="Jumper wire connecting button to Arduino pin" onerror="this.style.opacity='0.3';" />
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>Connect the other leg to the GND rail</h3>
+          <p>The opposite leg of the same button goes to the negative (GND) rail of the breadboard. A short wire or stripped RJ45 cable works well. Repeat for all 9 buttons.</p>
+          <img class="step-img" src="https://proyectosinteresantes.com/wp-content/uploads/2020/11/20190816_173821-1024x485.jpg" alt="Button leg connected to the GND rail" onerror="this.style.opacity='0.3';" />
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h3>Repeat for all 9 buttons</h3>
+          <p>Once all buttons are wired, your circuit should look like this — each button connected to its own pin (2–10) and to the GND rail.</p>
+          <img class="step-img" src="https://proyectosinteresantes.com/wp-content/uploads/2020/11/20190816_174138-1024x485.jpg" alt="All 9 buttons wired on the breadboard" onerror="this.style.opacity='0.3';" />
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h3>Connect the buzzer</h3>
+          <p>The <strong>red wire</strong> of the buzzer goes to <strong>pin 11</strong> on Arduino. The <strong>black wire</strong> goes to <strong>GND</strong>. Polarity matters — reversed wires means no sound!</p>
+          <div class="alert tip" style="margin-top:1rem;">
+            <div class="alert-icon">💡</div>
+            <p>Pin 11 is a PWM pin (~). Arduino uses it to produce square waves at different frequencies, which the buzzer converts into audible sound.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CODE -->
+  <section id="code">
+    <div class="section-label">Step 4</div>
+    <h2>Writing the code</h2>
+    <p>Open the <strong>Arduino IDE</strong>, create a new sketch, and type each block below carefully — one at a time. <strong>Do not copy and paste.</strong> Writing every line by hand helps you understand what each instruction does and builds real programming skill.</p>
+
+    <div class="alert" style="margin-bottom:2.5rem;">
+      <div class="alert-icon">✏️</div>
+      <p><strong>Typing rule:</strong> code selection and right-click copying are disabled on this page. Read each block, understand it, then type it into your Arduino IDE yourself.</p>
+    </div>
+
+    <!-- BLOCK 1 -->
+    <div class="code-block-card">
+      <div class="code-block-header">
+        <div class="cb-num">Block 1</div>
+        <div class="cb-title">Variable declarations — pin mapping</div>
+      </div>
+      <div class="cb-explanation">
+        <p>Before <code>setup()</code> or <code>loop()</code>, we declare <strong>global integer variables</strong> that map a meaningful name to each pin number. This way the rest of the code stays readable — writing <code>BUTTON_C</code> is clearer than writing the number <code>2</code> everywhere.</p>
+        <ul>
+          <li><code>int</code> declares a whole-number variable.</li>
+          <li>Variables declared outside any function are available everywhere in the sketch.</li>
+          <li>The <code>// comment</code> syntax lets you add notes the compiler ignores.</li>
+        </ul>
+      </div>
+      <div class="code-container noselect">
+        <div class="code-header">
+          <div class="code-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div>
+          <span class="code-lang">Arduino C++ — Block 1 of 4</span>
+          <span class="no-copy-badge">✋ Type this — do not copy</span>
+        </div>
+        <pre><span class="cm">// ── Electronic Piano with Arduino ────────────────
+// 4th ESO Technology · Buzzer + Push Buttons
+// Pins used: 2–10 (buttons), 11 (buzzer), 13 (LED)</span>
+
+<span class="cm">// Output devices</span>
+<span class="kw">int</span> <span class="var-name">PIEZO</span>     = <span class="num">11</span>;   <span class="cm">// Passive buzzer on PWM pin</span>
+<span class="kw">int</span> <span class="var-name">LED</span>       = <span class="num">13</span>;   <span class="cm">// Built-in LED on the Arduino board</span>
+
+<span class="cm">// One variable per button — each stores the pin number</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_C</span>  = <span class="num">2</span>;    <span class="cm">// Note C  — 262 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_D</span>  = <span class="num">3</span>;    <span class="cm">// Note D  — 294 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_E</span>  = <span class="num">4</span>;    <span class="cm">// Note E  — 330 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_F</span>  = <span class="num">5</span>;    <span class="cm">// Note F  — 349 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_G</span>  = <span class="num">6</span>;    <span class="cm">// Note G  — 392 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_A</span>  = <span class="num">7</span>;    <span class="cm">// Note A  — 440 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_B</span>  = <span class="num">8</span>;    <span class="cm">// Note B  — 494 Hz</span>
+<span class="kw">int</span> <span class="var-name">BUTTON_C2</span> = <span class="num">9</span>;    <span class="cm">// Note C' — 523 Hz (octave above)</span>
+<span class="kw">int</span> <span class="var-name">MUSICAL</span>   = <span class="num">10</span>;   <span class="cm">// Special button — triggers melody</span></pre>
+      </div>
+      <div class="cb-check">
+        <span class="check-icon">🤔</span>
+        <strong>Check your understanding:</strong> Why is it better to write <code>BUTTON_C</code> instead of just the number <code>2</code> everywhere in the code?
+      </div>
+    </div>
+
+    <!-- BLOCK 2 -->
+    <div class="code-block-card">
+      <div class="code-block-header">
+        <div class="cb-num">Block 2</div>
+        <div class="cb-title">setup() — configure pin modes</div>
+      </div>
+      <div class="cb-explanation">
+        <p><code>setup()</code> runs <strong>exactly once</strong> when Arduino powers on or is reset. Here we tell the board whether each pin is an input or an output.</p>
+        <ul>
+          <li><code>INPUT_PULLUP</code> activates an internal resistor that keeps the pin at <strong>HIGH (5V)</strong> when the button is not pressed, and pulls it to <strong>LOW (0V)</strong> when pressed. This means no external resistors are needed.</li>
+          <li>The <code>for</code> loop runs <code>pinMode()</code> for every pin from 2 to 10, saving us from writing the same line nine times.</li>
+          <li><code>OUTPUT</code> configures pin 13 so we can switch the LED on and off.</li>
+        </ul>
+      </div>
+      <div class="code-container noselect">
+        <div class="code-header">
+          <div class="code-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div>
+          <span class="code-lang">Arduino C++ — Block 2 of 4</span>
+          <span class="no-copy-badge">✋ Type this — do not copy</span>
+        </div>
+        <pre><span class="cm">// setup() runs once at startup</span>
+<span class="kw">void</span> <span class="fn">setup</span>() {
+
+  <span class="cm">// Configure pins 2–10 as inputs with internal Pull-Up resistors
+  // Result: pin reads HIGH at rest, LOW when button is pressed</span>
+  <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">2</span>; i &lt;= <span class="num">10</span>; i++) {
+    <span class="fn">pinMode</span>(i, INPUT_PULLUP);
+  }
+
+  <span class="cm">// Configure pin 13 as output for the built-in LED</span>
+  <span class="fn">pinMode</span>(<span class="var-name">LED</span>, OUTPUT);
+}</pre>
+      </div>
+      <div class="cb-check">
+        <span class="check-icon">🤔</span>
+        <strong>Check your understanding:</strong> Without <code>INPUT_PULLUP</code>, the pin would "float" between values randomly. Why does the Pull-Up resistor fix this problem?
+      </div>
+    </div>
+
+    <!-- BLOCK 3 -->
+    <div class="code-block-card">
+      <div class="code-block-header">
+        <div class="cb-num">Block 3</div>
+        <div class="cb-title">loop() — read buttons and play notes</div>
+      </div>
+      <div class="cb-explanation">
+        <p><code>loop()</code> runs <strong>over and over forever</strong> after <code>setup()</code> finishes — thousands of times per second. Each iteration checks every button and reacts accordingly.</p>
+        <ul>
+          <li><code>digitalRead(pin)</code> returns <code>LOW</code> if the button is pressed (remember Pull-Up logic!) or <code>HIGH</code> if it is released.</li>
+          <li>The <code>while</code> loop keeps playing the note for as long as the button stays pressed. An <code>if</code> statement would only play a brief blip each cycle.</li>
+          <li><code>tone(pin, frequency, duration)</code> sends a square wave to the buzzer. The buzzer vibrates at that frequency, producing the corresponding musical note.</li>
+          <li><code>noTone(pin)</code> and <code>digitalWrite(LED, LOW)</code> clean up at the end of each cycle — silencing the buzzer and turning off the LED when no key is held.</li>
+        </ul>
+      </div>
+      <div class="code-container noselect">
+        <div class="code-header">
+          <div class="code-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div>
+          <span class="code-lang">Arduino C++ — Block 3 of 4</span>
+          <span class="no-copy-badge">✋ Type this — do not copy</span>
+        </div>
+        <pre><span class="cm">// loop() repeats continuously — this is where the piano logic lives</span>
+<span class="kw">void</span> <span class="fn">loop</span>() {
+
+  <span class="cm">// For each button: if pressed (LOW), play its note and light the LED
+  // while() keeps the note going for as long as the button is held</span>
+
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_C</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">262</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_D</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">294</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_E</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">330</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_F</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">349</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_G</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">392</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_A</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">440</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_B</span>)  == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">494</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+  <span class="kw">while</span> (<span class="fn">digitalRead</span>(<span class="var-name">BUTTON_C2</span>) == LOW) { <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">523</span>, <span class="num">100</span>); <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, HIGH); }
+
+  <span class="cm">// If the melody button is pressed, call the midi() function</span>
+  <span class="kw">if</span> (<span class="fn">digitalRead</span>(<span class="var-name">MUSICAL</span>) == LOW) { <span class="fn">midi</span>(); }
+
+  <span class="cm">// No button held → silence the buzzer and turn off the LED</span>
+  <span class="fn">noTone</span>(<span class="var-name">PIEZO</span>);
+  <span class="fn">digitalWrite</span>(<span class="var-name">LED</span>, LOW);
+}</pre>
+      </div>
+      <div class="cb-check">
+        <span class="check-icon">🤔</span>
+        <strong>Check your understanding:</strong> Look at the last two lines inside <code>loop()</code>. Why must <code>noTone()</code> be placed <em>after</em> all the <code>while</code> blocks, not inside them?
+      </div>
+    </div>
+
+    <!-- BLOCK 4 -->
+    <div class="code-block-card">
+      <div class="code-block-header">
+        <div class="cb-num">Block 4</div>
+        <div class="cb-title">midi() — custom function for the melody</div>
+      </div>
+      <div class="cb-explanation">
+        <p>This is a <strong>custom function</strong> — a named block of code we can call from anywhere else in the sketch by writing <code>midi();</code>. Breaking code into functions keeps things organised and avoids repetition.</p>
+        <ul>
+          <li><code>void midi()</code> — <code>void</code> means the function does not return any value; it just performs actions.</li>
+          <li>Each line plays one note for a set duration, then <code>delay(ms)</code> pauses Arduino before moving to the next note. The pauses create the rhythm of the melody.</li>
+          <li>The pattern <code>tone() → delay()</code> is the building block of every automated melody in Arduino.</li>
+        </ul>
+        <p style="margin-top:0.8rem;">Type <strong>the first five lines</strong> of the function shown below to understand the pattern, then visit the original project page to copy the full melody list — that part is intentionally long and mechanical.</p>
+      </div>
+      <div class="code-container noselect">
+        <div class="code-header">
+          <div class="code-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div>
+          <span class="code-lang">Arduino C++ — Block 4 of 4</span>
+          <span class="no-copy-badge">✋ Type this — do not copy</span>
+        </div>
+        <pre><span class="cm">// midi() — plays an automatic melody when the special button is pressed
+// Structure: tone(pin, frequency, duration_ms)  then  delay(gap_ms)</span>
+<span class="kw">void</span> <span class="fn">midi</span>() {
+
+  <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">146</span>, <span class="num">706</span>);   <span class="fn">delay</span>(<span class="num">785</span>);   <span class="cm">// D3 — long note</span>
+  <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">146</span>, <span class="num">118</span>);   <span class="fn">delay</span>(<span class="num">131</span>);   <span class="cm">// D3 — short note</span>
+  <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">146</span>, <span class="num">118</span>);   <span class="fn">delay</span>(<span class="num">131</span>);   <span class="cm">// D3 — short note</span>
+  <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">130</span>, <span class="num">236</span>);   <span class="fn">delay</span>(<span class="num">263</span>);   <span class="cm">// C3 — medium note</span>
+  <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">130</span>, <span class="num">593</span>);   <span class="fn">delay</span>(<span class="num">659</span>);   <span class="cm">// C3 — long note</span>
+
+  <span class="cm">// Continue the same tone() / delay() pattern for the rest of the melody.
+  // See the full note list at: proyectosinteresantes.com</span>
+
+  <span class="fn">tone</span>(<span class="var-name">PIEZO</span>, <span class="num">146</span>, <span class="num">1425</span>);  <span class="fn">delay</span>(<span class="num">1583</span>);  <span class="cm">// D3 — final held note</span>
+}</pre>
+      </div>
+      <div class="cb-check">
+        <span class="check-icon">🤔</span>
+        <strong>Check your understanding:</strong> Why does <code>delay()</code> always use a slightly <em>larger</em> value than the duration in <code>tone()</code>? What would happen if both numbers were identical?
+      </div>
+    </div>
+
+    <!-- FUNCTION REFERENCE -->
+    <h3>Quick function reference</h3>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-icon">🔊</div>
+        <h4>tone(pin, freq, dur)</h4>
+        <p><strong>pin:</strong> buzzer pin · <strong>freq:</strong> frequency in Hz (determines the note) · <strong>dur:</strong> how long to play it in milliseconds</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">🔇</div>
+        <h4>noTone(pin)</h4>
+        <p>Immediately stops any sound on that pin. Always call this when no button is being held, or the last note will ring forever.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">📖</div>
+        <h4>digitalRead(pin)</h4>
+        <p>Returns the current state of a digital pin — <code>HIGH</code> (released) or <code>LOW</code> (pressed) when using <code>INPUT_PULLUP</code>.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">⏱️</div>
+        <h4>delay(ms)</h4>
+        <p>Pauses the program for the given number of milliseconds. 1000 ms = 1 second. Used in <code>midi()</code> to create gaps between notes.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MUSICAL NOTES -->
+  <section id="notes">
+    <div class="section-label">Reference</div>
+    <h2>Musical notes and frequencies</h2>
+    <p>Each musical note corresponds to a precise frequency in Hz. Here are the C major scale notes used in this project:</p>
+    <div class="freq-cards">
+      <div class="freq-card"><div class="freq-note">C</div><div class="freq-hz">262 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">D</div><div class="freq-hz">294 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">E</div><div class="freq-hz">330 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">F</div><div class="freq-hz">349 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">G</div><div class="freq-hz">392 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">A</div><div class="freq-hz">440 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">B</div><div class="freq-hz">494 Hz</div></div>
+      <div class="freq-card"><div class="freq-note">C'</div><div class="freq-hz">523 Hz</div></div>
+    </div>
+    <div class="alert tip">
+      <div class="alert-icon">🎸</div>
+      <p><strong>Standard A (A4) is 440 Hz.</strong> If you ever see "A4 = 440 Hz" on a tuner, it's exactly this note. Every instrument in the world is tuned using this as a reference.</p>
+    </div>
+  </section>
+
+  <!-- EXTENSION -->
+  <section id="extension">
+    <div class="section-label">Going further</div>
+    <h2>Extension ideas</h2>
+    <p>Finished early or want a higher mark? Try these extra challenges:</p>
+    <div class="concept-grid">
+      <div class="concept-card"><div class="concept-icon">🎹</div><h4>Add sharps/flats</h4><p>Add 5 more buttons for the black keys (C#, D#, F#, G#, A#) and wire them to analog pins A0–A4.</p></div>
+      <div class="concept-card"><div class="concept-icon">🕹️</div><h4>Octave control</h4><p>Use a potentiometer to multiply all frequencies by ×0.5 or ×2 to shift the piano up or down a full octave.</p></div>
+      <div class="concept-card"><div class="concept-icon">💡</div><h4>LEDs per note</h4><p>Add a different-coloured LED for each note and light it up while the corresponding key is held.</p></div>
+      <div class="concept-card"><div class="concept-icon">📺</div><h4>LCD display</h4><p>Connect a 16×2 LCD to show the name of the note being played in real time.</p></div>
+      <div class="concept-card"><div class="concept-icon">🎼</div><h4>Record & playback</h4><p>Store notes played (pin + timestamp) in an array and add a playback button to replay them.</p></div>
+      <div class="concept-card"><div class="concept-icon">🔈</div><h4>Amplifier stage</h4><p>Connect a small 8Ω speaker with a BC547 transistor as an amplification stage for greater volume.</p></div>
+    </div>
+
+    <h3>Reflection questions</h3>
+    <p>Include answers to these in your project report:</p>
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:1.5rem 2rem;margin-top:1rem;">
+      <ol style="padding-left:1.5rem;display:flex;flex-direction:column;gap:0.8rem;color:var(--text-muted);">
+        <li>Why do we use <code>INPUT_PULLUP</code> instead of <code>INPUT</code>? What difference does it make to the circuit?</li>
+        <li>What would happen if you connected the buzzer to a non-PWM pin, e.g. pin 4?</li>
+        <li>Why is a <code>while</code> loop better than an <code>if</code> statement for reading the piano keys?</li>
+        <li>How would you change the code so that two keys can be pressed simultaneously?</li>
+        <li>What is the relationship between frequency and the pitch we perceive?</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- RUBRIC -->
+  <section id="rubric">
+    <div class="section-label">Assessment</div>
+    <h2>Project Evaluation Rubric</h2>
+
+    <div class="rubric-intro">
+      <p>This rubric assesses your Arduino Piano project across five criteria: circuit assembly, code functionality, code readability, conceptual understanding, and project report. The maximum score is <strong>10 points</strong>, with an optional <strong>+1 bonus</strong> for completing an extension challenge.</p>
+    </div>
+
+    <div class="score-bands">
+      <div class="score-band excellent"><div class="range">9–10</div><div class="label">Excellent</div></div>
+      <div class="score-band good"><div class="range">7–8</div><div class="label">Good</div></div>
+      <div class="score-band pass"><div class="range">5–6</div><div class="label">Pass</div></div>
+      <div class="score-band fail"><div class="range">0–4</div><div class="label">Needs Work</div></div>
+    </div>
+
+    <div class="rubric-wrap">
+      <table class="rubric-table">
+        <thead>
+          <tr>
+            <th class="w-crit">Criteria</th>
+            <th class="w-wt">Weight</th>
+            <th class="w-lvl"><span class="lv4">▲ Excellent (4)</span></th>
+            <th class="w-lvl"><span class="lv3">● Good (3)</span></th>
+            <th class="w-lvl"><span class="lv2">◆ Pass (2)</span></th>
+            <th class="w-lvl"><span class="lv1">✕ Needs Work (1)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="crit-name">1. Circuit Assembly</span></td>
+            <td class="wt-cell">25%</td>
+            <td><div class="lv lv4">Excellent</div>All 9 buttons and buzzer correctly and neatly wired. GND rail properly shared. No loose connections.</td>
+            <td><div class="lv lv3">Good</div>All components wired correctly with minor presentation issues. Circuit works fully.</td>
+            <td><div class="lv lv2">Pass</div>Most components wired correctly. 1–2 errors or missing connections; piano mostly works.</td>
+            <td><div class="lv lv1">Needs Work</div>Several wiring errors or missing connections. Circuit does not function as expected.</td>
+          </tr>
+          <tr>
+            <td><span class="crit-name">2. Code Functionality</span></td>
+            <td class="wt-cell">25%</td>
+            <td><div class="lv lv4">Excellent</div>Code compiles and runs perfectly. All 8 notes play at correct frequencies. Melody button and LED work.</td>
+            <td><div class="lv lv3">Good</div>All 8 notes work. Minor issues with melody or LED, but no compile errors.</td>
+            <td><div class="lv lv2">Pass</div>Code runs. 1–3 notes have wrong frequencies or some buttons are unresponsive.</td>
+            <td><div class="lv lv1">Needs Work</div>Code has errors or does not compile. Fewer than 5 notes play correctly.</td>
+          </tr>
+          <tr>
+            <td><span class="crit-name">3. Code Readability</span></td>
+            <td class="wt-cell">15%</td>
+            <td><div class="lv lv4">Excellent</div>Well-structured with meaningful comments on every block. Variable names are clear and consistent throughout.</td>
+            <td><div class="lv lv3">Good</div>Comments present on most sections. Variable names are descriptive.</td>
+            <td><div class="lv lv2">Pass</div>Some comments present. Structure mostly clear but variable names could be improved.</td>
+            <td><div class="lv lv1">Needs Work</div>No comments. Code is hard to follow. Variable names are unclear (e.g. x, y, a, b).</td>
+          </tr>
+          <tr>
+            <td><span class="crit-name">4. Conceptual Understanding</span></td>
+            <td class="wt-cell">20%</td>
+            <td><div class="lv lv4">Excellent</div>All 5 reflection questions answered with clear, accurate explanations of Pull-Up, PWM, tone() and frequency.</td>
+            <td><div class="lv lv3">Good</div>4–5 questions answered correctly. Minor gaps in detail or explanation.</td>
+            <td><div class="lv lv2">Pass</div>3 questions answered adequately. Some confusion around Pull-Up logic or frequency concepts.</td>
+            <td><div class="lv lv1">Needs Work</div>Fewer than 3 questions answered, or answers show significant misunderstanding.</td>
+          </tr>
+          <tr>
+            <td><span class="crit-name">5. Project Report</span></td>
+            <td class="wt-cell">15%</td>
+            <td><div class="lv lv4">Excellent</div>Report includes title, component list, circuit description, annotated code, reflection answers and build photos. Professional presentation.</td>
+            <td><div class="lv lv3">Good</div>All required sections covered, well written with at least one photo. Minor formatting issues.</td>
+            <td><div class="lv lv2">Pass</div>Report is incomplete — some sections missing or poorly written. No photos included.</td>
+            <td><div class="lv lv1">Needs Work</div>Report is very brief, missing most sections, or not submitted.</td>
+          </tr>
+          <tr>
+            <td><span class="crit-name">6. Extension Challenge</span><br/><span style="font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--text-muted);">optional bonus</span></td>
+            <td class="wt-cell" style="color:var(--accent2);">+1 pt</td>
+            <td colspan="4" style="color:var(--text-muted);">
+              <strong style="color:var(--text);">+1 bonus point</strong> awarded for successfully implementing any one extension challenge (LEDs per note, octave control, LCD display, sharps/flats, record &amp; playback, or amplifier). Must be demonstrated live and documented in the report.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>How your score is calculated</h3>
+    <p>Each criterion is rated 1–4 and scaled by its weight to produce a score out of 10. Add the +1 bonus if applicable.</p>
+
+    <div class="scoring-grid">
+      <table>
+        <thead>
+          <tr>
+            <th>Criteria</th>
+            <th>Max level</th>
+            <th>Weight</th>
+            <th>Max points</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Circuit Assembly</td><td>4</td><td>25%</td><td>2.5</td></tr>
+          <tr><td>Code Functionality</td><td>4</td><td>25%</td><td>2.5</td></tr>
+          <tr><td>Code Readability</td><td>4</td><td>15%</td><td>1.5</td></tr>
+          <tr><td>Conceptual Understanding</td><td>4</td><td>20%</td><td>2.0</td></tr>
+          <tr><td>Project Report</td><td>4</td><td>15%</td><td>1.5</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td>20</td><td>100%</td><td>10 pts</td></tr>
+          <tr class="bonus-row"><td>Extension Challenge (bonus)</td><td>—</td><td>optional</td><td>+1 pt</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Original project: <a href="https://proyectosinteresantes.com/crea-un-piano-electronico-con-arduino-y-pulsadores/" target="_blank">proyectosinteresantes.com</a> · Adapted for 4th ESO Technology</p>
+  <p style="margin-top:0.5rem;font-size:0.7rem;">Circuit images belong to their respective authors.</p>
+</footer>
+
+<script>
+  // Prevent right-click context menu on all code blocks
+  document.querySelectorAll('.noselect').forEach(el => {
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  });
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('nav a');
+  window.addEventListener('scroll', () => {
+    let current = '';
+    sections.forEach(s => { if (window.scrollY >= s.offsetTop - 120) current = s.id; });
+    navLinks.forEach(a => { a.style.color = a.getAttribute('href') === '#' + current ? 'var(--accent)' : ''; });
+  });
+</script>
+</body>
+</html>
